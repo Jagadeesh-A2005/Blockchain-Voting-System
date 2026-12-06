@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlockVote - Blockchain-Based Voting System</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3864'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+</head>
+<body data-theme="dark">
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">&#10003;</span>
+    <span class="brand-name">BlockVote</span>
+    <span class="brand-sub">Blockchain-Based Voting System</span>
+  </div>
+  <div class="top-right">
+    <span class="chip" id="netChip">Hardhat &middot; chain 31337</span>
+    <span class="chip chip-account" id="acctChip">Not connected</span>
+    <button class="icon-btn" id="themeBtn" title="Switch light / dark theme">&#9680;</button>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- icon rail -->
+  <nav class="rail" aria-label="Sections">
+    <button class="rail-btn active" data-tab="about" title="About"><span>&#8962;</span><small>About</small></button>
+    <button class="rail-btn" data-tab="vote" title="Vote"><span>&#9745;</span><small>Vote</small></button>
+    <button class="rail-btn" data-tab="results" title="Results"><span>&#9638;</span><small>Results</small></button>
+    <button class="rail-btn" data-tab="admin" title="Administrator"><span>&#9881;</span><small>Admin</small></button>
+    <button class="rail-btn" data-tab="events" title="Blockchain events"><span>&#9201;</span><small>Events</small></button>
+  </nav>
+
+  <!-- side panel -->
+  <aside class="side">
+    <div class="side-title">CONNECT &amp; RUN</div>
+
+    <label class="field-label" for="addr">Contract address</label>
+    <input id="addr" type="text" placeholder="0x... (paste after deploying)" spellcheck="false">
+    <button id="connect" class="btn primary block">Connect Wallet</button>
+
+    <div class="kv"><span>Account</span><b id="acct">not connected</b></div>
+    <div class="kv"><span>Role</span><b id="role">-</b></div>
+
+    <div class="side-title mt">ELECTION PHASE</div>
+    <ol class="stepper" id="stepper">
+      <li data-p="0"><i>1</i><div><b>Registration</b><small>Admin adds candidates and voters</small></div></li>
+      <li data-p="1"><i>2</i><div><b>Commit</b><small>Voters seal their vote</small></div></li>
+      <li data-p="2"><i>3</i><div><b>Reveal</b><small>Voters open their vote</small></div></li>
+      <li data-p="3"><i>4</i><div><b>Ended</b><small>Results are public</small></div></li>
+    </ol>
+
+    <div class="side-title mt">LIVE COUNTS</div>
+    <div class="stats">
+      <div><b id="cReg">0</b><small>Registered</small></div>
+      <div><b id="cCom">0</b><small>Sealed</small></div>
+      <div><b id="cRev">0</b><small>Opened</small></div>
+    </div>
+    <button id="refresh" class="btn block mt">Refresh</button>
+  </aside>
+
+  <!-- workspace -->
+  <main class="workspace">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="about">About</button>
+      <button class="tab" data-tab="vote">Vote</button>
+      <button class="tab" data-tab="results">Results</button>
+      <button class="tab" data-tab="admin">Administrator</button>
+      <button class="tab" data-tab="events">Events</button>
+    </div>
+
+    <div class="panes">
+
+      <!-- ABOUT -->
+      <section class="pane active" id="tab-about">
+        <div class="hero">
+          <h1>Secure, transparent, tamper-proof voting</h1>
+          <p>BlockVote is a decentralised election system built on an Ethereum smart contract. Votes are sealed with a
+             cryptographic hash first and opened later, so nobody can see the running totals or copy another voter
+             while the election is in progress.</p>
+          <div class="hero-actions">
+            <button class="btn primary" data-go="vote">Go to Vote</button>
+            <button class="btn" data-go="results">View Results</button>
+          </div>
+        </div>
+
+        <h2>How an election works</h2>
+        <div class="grid4">
+          <div class="card"><span class="step-no">1</span><h3>Registration</h3><p>The administrator adds the candidates (at least two) and registers each eligible voter's wallet address.</p></div>
+          <div class="card"><span class="step-no">2</span><h3>Commit</h3><p>Each voter picks a candidate. The browser adds a secret random salt and stores only the hash on the blockchain.</p></div>
+          <div class="card"><span class="step-no">3</span><h3>Reveal</h3><p>Voters open their vote by sending the candidate and salt. The contract checks the hash and counts the vote.</p></div>
+          <div class="card"><span class="step-no">4</span><h3>Ended</h3><p>The administrator closes the election. Totals and the winner (or tied winners) become visible to everyone.</p></div>
+        </div>
+
+        <h2>How to vote</h2>
+        <ol class="steps">
+          <li>Install MetaMask and add the local network (see the setup table below).</li>
+          <li>Paste the contract address in the left panel and click <b>Connect Wallet</b>.</li>
+          <li>During the <b>Commit</b> phase open the <b>Vote</b> tab, choose a candidate and click <b>Seal Vote</b>.</li>
+          <li>When the administrator starts the <b>Reveal</b> phase, click <b>Open Vote</b> in the same browser.</li>
+          <li>After the election has ended, check the <b>Results</b> tab.</li>
+        </ol>
+
+        <h2>Security features</h2>
+        <div class="grid3">
+          <div class="card"><h3>Hidden totals</h3><p>Vote counts read as zero until the election has ended, so early results cannot influence voters.</p></div>
+          <div class="card"><h3>One voter, one vote</h3><p>Only registered wallets can vote, and a second reveal from the same wallet is rejected.</p></div>
+          <div class="card"><h3>Copy protection</h3><p>The hash includes the voter's own address, so copying another voter's commitment cannot produce a valid vote.</p></div>
+          <div class="card"><h3>Admin-only control</h3><p>Only the administrator can add candidates, register voters and move the election to the next phase.</p></div>
+          <div class="card"><h3>Ordered phases</h3><p>Phases move forward one step at a time and can never be skipped or reversed.</p></div>
+          <div class="card"><h3>Public audit trail</h3><p>Every action is stored as an event on the blockchain and listed in the Events tab.</p></div>
+        </div>
+
+        <h2>Local network setup (MetaMask)</h2>
+        <table class="data">
+          <tr><th>Setting</th><th>Value</th></tr>
+          <tr><td>Network name</td><td>Hardhat Local</td></tr>
+          <tr><td>RPC URL</td><td><code>http://127.0.0.1:8545</code></td></tr>
+          <tr><td>Chain ID</td><td><code>31337</code></td></tr>
+          <tr><td>Currency symbol</td><td>ETH</td></tr>
+          <tr><td>Administrator</td><td>Account #0 printed by <code>npx hardhat node</code></td></tr>
+          <tr><td>Voters</td><td>Accounts #1 to #5 (registered by the deploy script)</td></tr>
+        </table>
+
+        <h2>Smart contract functions</h2>
+        <table class="data">
+          <tr><th>Function</th><th>Who</th><th>Phase</th><th>Purpose</th></tr>
+          <tr><td><code>addCandidate(name)</code></td><td>Admin</td><td>Registration</td><td>Add a candidate (maximum 50)</td></tr>
+          <tr><td><code>registerVoter(address)</code></td><td>Admin</td><td>Registration</td><td>Allow a wallet to vote</td></tr>
+          <tr><td><code>startCommit()</code></td><td>Admin</td><td>Registration</td><td>Begin sealing (needs 2+ candidates)</td></tr>
+          <tr><td><code>commitVote(hash)</code></td><td>Voter</td><td>Commit</td><td>Store the sealed vote; can be replaced until Commit closes</td></tr>
+          <tr><td><code>startReveal()</code></td><td>Admin</td><td>Commit</td><td>Begin opening votes</td></tr>
+          <tr><td><code>revealVote(id, salt)</code></td><td>Voter</td><td>Reveal</td><td>Open the vote and add it to the count</td></tr>
+          <tr><td><code>endElection()</code></td><td>Admin</td><td>Reveal</td><td>Close the election and publish results</td></tr>
+          <tr><td><code>getResults() / winners()</code></td><td>Anyone</td><td>Any / Ended</td><td>Read totals and the winner(s)</td></tr>
+        </table>
+
+        <h2>Frequently asked questions</h2>
+        <details><summary>Why are there two steps to vote?</summary><p>Sealing first and opening later keeps every vote secret until all voters have committed. This stops voters from copying others or reacting to partial results.</p></details>
+        <details><summary>What is the salt?</summary><p>A long random number generated in your browser and mixed into the hash. Without it, someone could guess your vote by hashing every candidate. It is saved in this browser so you can open the vote later, so use the same browser for both steps.</p></details>
+        <details><summary>What if two candidates get the same number of votes?</summary><p>The contract returns every tied candidate as a winner. The Results tab shows all of them.</p></details>
+        <details><summary>I changed my mind after sealing. What now?</summary><p>You can seal again at any time while the Commit phase is open. The newest sealed vote replaces the earlier one.</p></details>
+        <details><summary>What happens if I forget to open my vote?</summary><p>Only opened votes are counted. A sealed vote that is never opened does not count towards any candidate.</p></details>
+      </section>
+
+      <!-- VOTE -->
+      <section class="pane" id="tab-vote">
+        <h2 class="first">Cast your vote</h2>
+        <div class="badges" id="myStatus">
+          <span class="badge" id="bReg">Registered: -</span>
+          <span class="badge" id="bCom">Sealed: -</span>
+          <span class="badge" id="bRev">Opened: -</span>
+        </div>
+        <div id="candList" class="cand-list"><p class="muted">Connect your wallet to load the candidates.</p></div>
+        <div class="row">
+          <button id="seal" class="btn primary" disabled>Seal Vote (Commit)</button>
+          <button id="open" class="btn" disabled>Open Vote (Reveal)</button>
+        </div>
+        <p class="hint">Your secret salt is generated automatically and kept in this browser. Use the same browser to open your vote.</p>
+      </section>
+
+      <!-- RESULTS -->
+      <section class="pane" id="tab-results">
+        <h2 class="first">Election results</h2>
+        <div id="winner" class="winner hidden"></div>
+        <p id="hiddenNote" class="hint">Results stay hidden until the administrator ends the election.</p>
+        <table class="data" id="results">
+          <thead><tr><th>#</th><th>Candidate</th><th>Votes</th><th class="barcol">Share</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <!-- ADMIN -->
+      <section class="pane" id="tab-admin">
+        <h2 class="first">Administrator panel</h2>
+        <p id="adminNote" class="hint">Connect with the administrator account (Account #0) to use these controls.</p>
+        <div class="grid2">
+          <div class="card">
+            <h3>Add candidate</h3>
+            <input id="newCand" type="text" placeholder="Candidate name">
+            <button id="addCand" class="btn primary block" disabled>Add Candidate</button>
+          </div>
+          <div class="card">
+            <h3>Register voter</h3>
+            <input id="newVoter" type="text" placeholder="Voter wallet address (0x...)" spellcheck="false">
+            <button id="addVoter" class="btn primary block" disabled>Register Voter</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Election control</h3>
+          <div class="row">
+            <button id="startCommit" class="btn" disabled>1. Start Commit</button>
+            <button id="startReveal" class="btn" disabled>2. Start Reveal</button>
+            <button id="endElection" class="btn danger" disabled>3. End Election</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- EVENTS -->
+      <section class="pane" id="tab-events">
+        <h2 class="first">Blockchain events <button id="loadEvents" class="btn small">Reload</button></h2>
+        <table class="data" id="events">
+          <thead><tr><th>Block</th><th>Event</th><th>Details</th></tr></thead>
+          <tbody><tr><td colspan="3" class="muted">Connect your wallet to load events.</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+
+    <!-- console -->
+    <div class="console">
+      <div class="console-head">
+        <span>Console</span>
+        <button class="link-btn" id="clearLog">Clear</button>
+      </div>
+      <div class="console-body" id="log"></div>
+    </div>
+  </main>
+</div>
+
+<footer class="statusbar">
+  <span id="sbNet">&#9679; Disconnected</span>
+  <span id="sbBlock">Block: -</span>
+  <span id="sbPhase">Phase: -</span>
+  <span class="grow"></span>
+  <span>Commit-reveal voting &middot; Solidity 0.8.24 &middot; Hardhat</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
